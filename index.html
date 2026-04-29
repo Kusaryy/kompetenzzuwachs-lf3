@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Individueller Kompetenzzuwachs – LF03</title>
+  <style>
+    /* === DESIGN TOKENS === */
+    :root {
+      --bg:           #0f172a;
+      --surface:      #1e293b;
+      --surface-2:    #334155;
+      --accent:       #38bdf8;
+      --text:         #e2e8f0;
+      --muted:        #94a3b8;
+      --level-none:   #475569;
+      --level-basic:  #22c55e;
+      --level-pro:    #f59e0b;
+      --level-expert: #ef4444;
+      --radius:       0.75rem;
+      --transition:   0.3s ease;
+    }
+
+    /* === RESET === */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+    }
+    a { color: inherit; text-decoration: none; }
+    canvas { display: block; }
+
+    /* === STICKY NAVBAR === */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      background: rgba(15,23,42,0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--surface-2);
+      padding: 0 2rem;
+      height: 60px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-brand { font-weight: 700; font-size: 0.95rem; color: var(--accent); white-space: nowrap; }
+    .nav-links { display: flex; gap: 1.5rem; list-style: none; }
+    .nav-links a { font-size: 0.85rem; color: var(--muted); transition: color var(--transition); }
+    .nav-links a:hover, .nav-links a.active { color: var(--accent); }
+    .hamburger {
+      display: none; flex-direction: column; gap: 5px;
+      cursor: pointer; background: none; border: none; padding: 4px;
+    }
+    .hamburger span { width: 24px; height: 2px; background: var(--text); display: block; transition: var(--transition); }
+    @media (max-width: 768px) {
+      .hamburger { display: flex; }
+      .nav-links {
+        display: none; position: absolute; top: 60px; left: 0; right: 0;
+        background: rgba(15,23,42,0.98);
+        flex-direction: column; padding: 1rem 2rem; gap: 1rem;
+        border-bottom: 1px solid var(--surface-2);
+      }
+      .nav-links.open { display: flex; }
+    }
+
+    /* === SHARED === */
+    .section { padding: 5rem 1.5rem; }
+    .section-alt { background: rgba(30,41,59,0.45); }
+    .container { max-width: 1100px; margin: 0 auto; }
+    .section-title {
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      font-weight: 700; margin-bottom: 0.5rem; text-align: center;
+    }
+    .section-sub {
+      color: var(--muted); text-align: center;
+      max-width: 600px; margin: 0 auto 3rem; font-size: 0.95rem;
+    }
+    .accent { color: var(--accent); }
+
+    /* === FADE-IN === */
+    .fade-in {
+      opacity: 0; transform: translateY(24px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+    .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+    /* === BADGES === */
+    .badge {
+      font-size: 0.78rem; font-weight: 700; padding: 0.25rem 0.75rem;
+      border-radius: 999px; letter-spacing: 0.04em;
+    }
+    .badge-none   { background: rgba(71,85,105,0.3);   color: var(--level-none);   border: 1px solid var(--level-none); }
+    .badge-basic  { background: rgba(34,197,94,0.15);  color: var(--level-basic);  border: 1px solid var(--level-basic); }
+    .badge-pro    { background: rgba(245,158,11,0.15); color: var(--level-pro);    border: 1px solid var(--level-pro); }
+    .badge-expert { background: rgba(239,68,68,0.15);  color: var(--level-expert); border: 1px solid var(--level-expert); }
+
+    /* === HERO === */
+    #hero {
+      position: relative; min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      text-align: center; padding-top: 60px; overflow: hidden;
+    }
+    #heroCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .hero-content { position: relative; z-index: 1; max-width: 700px; padding: 2rem; }
+    .pill {
+      display: inline-block;
+      background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.35);
+      color: var(--accent); border-radius: 999px;
+      padding: 0.35rem 1rem; font-size: 0.8rem; letter-spacing: 0.05em; margin-bottom: 1.5rem;
+    }
+    .hero-content h1 {
+      font-size: clamp(2.2rem, 6vw, 3.8rem);
+      font-weight: 800; line-height: 1.15; margin-bottom: 1rem; color: var(--text);
+    }
+    .hero-sub  { font-size: 1.1rem; color: var(--muted); margin-bottom: 0.5rem; }
+    .hero-name { font-size: 1rem; color: var(--accent); font-weight: 600; margin-bottom: 1.5rem; }
+    .hero-intro { color: var(--muted); max-width: 560px; margin: 0 auto 2.5rem; font-size: 0.95rem; line-height: 1.7; }
+    .scroll-hint { display: inline-block; font-size: 1.6rem; color: var(--muted); animation: bounce 2s infinite; }
+    @keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(8px)} }
+
+    /* === COMP CARDS === */
+    .comp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap: 1.5rem; }
+    .comp-card {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 2rem; border: 1px solid var(--surface-2);
+      transition: transform var(--transition), box-shadow var(--transition);
+    }
+    .comp-card:hover { transform: translateY(-5px); box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+    .comp-icon { font-size: 2.2rem; margin-bottom: 0.75rem; }
+    .comp-card h3 { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .comp-type { font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.75rem; }
+    .comp-desc { color: var(--muted); font-size: 0.9rem; line-height: 1.65; margin-bottom: 1.25rem; }
+    .comp-levels { display: flex; flex-direction: column; gap: 0.6rem; }
+    .level-row { display: flex; justify-content: space-between; align-items: center; }
+    .level-label { font-size: 0.82rem; color: var(--muted); }
+
+    /* === SKILL BLOCKS === */
+    .skill-block {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 2rem; margin-bottom: 2rem; border: 1px solid var(--surface-2);
+    }
+    .skill-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem;
+    }
+    .skill-name { font-size: 1.05rem; font-weight: 700; }
+    .steps-row { display: flex; align-items: center; margin-bottom: 0.75rem; }
+    .step { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .step-dot {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 2px solid var(--surface-2); background: var(--bg); flex-shrink: 0;
+    }
+    .step-label { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+    .step-line { flex: 1; height: 3px; background: var(--surface-2); }
+    .step-line-filled { background: var(--accent); }
+    .step-done-none   .step-dot { border-color: var(--level-none);   background: var(--level-none); }
+    .step-done-basic  .step-dot { border-color: var(--level-basic);  background: var(--level-basic); }
+    .step-done-pro    .step-dot { border-color: var(--level-pro);    background: var(--level-pro); }
+    .step-done-expert .step-dot { border-color: var(--level-expert); background: var(--level-expert); }
+    .step-future      .step-dot { border-color: var(--surface-2); }
+    .step-active      .step-dot { box-shadow: 0 0 0 4px rgba(56,189,248,0.25); transform: scale(1.25); }
+    .progress-wrap { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-bottom: 1.25rem; }
+    .progress-bar {
+      height: 100%; width: 0;
+      background: linear-gradient(90deg, var(--level-basic), var(--level-pro), var(--level-expert));
+      border-radius: 999px; transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+    }
+    .step-descs { display: flex; flex-direction: column; gap: 0.4rem; }
+    .step-desc { font-size: 0.85rem; color: var(--muted); line-height: 1.5; }
+    .clr-basic  { color: var(--level-basic); }
+    .clr-pro    { color: var(--level-pro); }
+    .clr-expert { color: var(--level-expert); }
+    .clr-muted  { opacity: 0.5; }
+
+    /* === TIMELINE === */
+    .tl-group { margin-bottom: 3.5rem; }
+    .tl-group-title {
+      font-size: 1.15rem; font-weight: 700; margin-bottom: 2rem;
+      border-left: 3px solid var(--accent); padding-left: 0.75rem;
+    }
+    .timeline { position: relative; display: flex; flex-direction: column; }
+    .timeline::before {
+      content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
+      background: var(--surface-2); transform: translateX(-50%);
+    }
+    .tl-item { display: flex; align-items: flex-start; gap: 1rem; position: relative; padding: 1rem 0; width: 50%; }
+    .tl-item.tl-left  { align-self: flex-start; padding-right: 2.5rem; justify-content: flex-end; }
+    .tl-item.tl-right { align-self: flex-end;   padding-left:  2.5rem; }
+    .tl-dot {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid var(--surface-2); background: var(--bg);
+      flex-shrink: 0; margin-top: 0.4rem; position: absolute;
+    }
+    .tl-left  .tl-dot { right: -9px; }
+    .tl-right .tl-dot { left:  -9px; }
+    .tl-dot-none   { border-color: var(--level-none);   background: var(--level-none); }
+    .tl-dot-basic  { border-color: var(--level-basic);  background: var(--level-basic); }
+    .tl-dot-pro    { border-color: var(--level-pro);    background: var(--level-pro); }
+    .tl-dot-expert { border-color: var(--level-expert); background: var(--level-expert); }
+    .tl-card {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 1.25rem 1.5rem; border: 1px solid var(--surface-2);
+      flex: 1; max-width: 420px; transition: box-shadow var(--transition);
+    }
+    .tl-card:hover { box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+    .tl-phase { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); display: block; margin-bottom: 0.35rem; }
+    .tl-card h4 { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .tl-card p  { font-size: 0.85rem; color: var(--muted); line-height: 1.6; }
+    @media (max-width: 768px) {
+      .timeline::before { left: 14px; }
+      .tl-item { width: 100%; padding-left: 2.5rem !important; padding-right: 0 !important; justify-content: flex-start !important; align-self: auto !important; }
+      .tl-left .tl-dot, .tl-right .tl-dot { left: 6px; right: auto; }
+    }
+
+    /* === NACHWEISE === */
+    .nachweis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap: 1.25rem; }
+    .nachweis-card {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 1.5rem; border: 1px solid var(--surface-2);
+      transition: transform var(--transition), box-shadow var(--transition);
+    }
+    .nachweis-card:hover { transform: translateY(-4px); box-shadow: 0 10px 28px rgba(0,0,0,0.3); }
+    .nachweis-icon { font-size: 1.8rem; margin-bottom: 0.75rem; }
+    .nachweis-card h4 { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .nachweis-card p  { font-size: 0.85rem; color: var(--muted); line-height: 1.65; }
+
+    /* === NOTENVORSCHLAG === */
+    .note-box {
+      background: var(--surface); border-radius: var(--radius);
+      border: 1px solid var(--surface-2); border-left: 4px solid var(--accent);
+      padding: 2rem; display: grid; grid-template-columns: auto 1fr; gap: 2.5rem; align-items: start;
+    }
+    @media (max-width: 640px) { .note-box { grid-template-columns: 1fr; } }
+    .note-display {
+      display: flex; flex-direction: column; align-items: center;
+      background: rgba(56,189,248,0.08); border-radius: var(--radius);
+      padding: 1.5rem 2rem; border: 1px solid rgba(56,189,248,0.2); min-width: 120px;
+    }
+    .note-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 0.25rem; }
+    .note-value { font-size: 4rem; font-weight: 800; color: var(--accent); line-height: 1; }
+    .note-sub   { font-size: 0.85rem; color: var(--muted); }
+    .note-text p { font-size: 0.9rem; color: var(--muted); line-height: 1.75; margin-bottom: 0.85rem; }
+    .note-text p:last-child { margin-bottom: 0; }
+
+    /* === REFLEXION === */
+    .reflexion-card {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 2rem; border: 1px solid var(--surface-2);
+    }
+    .reflexion-intro { font-size: 1rem; color: var(--muted); text-align: center; margin-bottom: 2rem; font-style: italic; line-height: 1.7; }
+    .reflexion-items { display: flex; flex-direction: column; gap: 1.5rem; }
+    .reflexion-item { display: flex; gap: 1rem; align-items: flex-start; }
+    .reflexion-icon { font-size: 1.4rem; flex-shrink: 0; margin-top: 0.15rem; }
+    .reflexion-item h4 { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.35rem; }
+    .reflexion-item p  { font-size: 0.87rem; color: var(--muted); line-height: 1.65; }
+
+    /* === FOOTER === */
+    footer {
+      background: var(--surface); border-top: 1px solid var(--surface-2);
+      text-align: center; padding: 2.5rem 1.5rem;
+    }
+    .footer-lf   { font-size: 0.85rem; color: var(--accent); font-weight: 600; margin-bottom: 0.25rem; }
+    .footer-type { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.25rem; }
+    .footer-meta { font-size: 0.78rem; color: var(--surface-2); }
+
+    /* === SCROLL-TO-TOP === */
+    .scroll-top {
+      position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 50;
+      background: var(--accent); color: var(--bg);
+      width: 42px; height: 42px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; cursor: pointer; border: none;
+      opacity: 0; pointer-events: none;
+      transition: opacity var(--transition), transform var(--transition);
+      box-shadow: 0 4px 16px rgba(56,189,248,0.35);
+    }
+    .scroll-top.visible { opacity: 1; pointer-events: all; }
+    .scroll-top:hover { transform: scale(1.1); }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════ NAV ═══ -->
+<nav>
+  <span class="nav-brand">Kompetenzzuwachs · LF03</span>
+  <button class="hamburger" aria-label="Menü" id="hamburger">
+    <span></span><span></span><span></span>
+  </button>
+  <ul class="nav-links" id="navLinks">
+    <li><a href="#hero">Start</a></li>
+    <li><a href="#kompetenzen">Kompetenzen</a></li>
+    <li><a href="#entwicklung">Entwicklung</a></li>
+    <li><a href="#timeline">Timeline</a></li>
+    <li><a href="#nachweise">Nachweise</a></li>
+    <li><a href="#notenvorschlag">Note</a></li>
+    <li><a href="#reflexion">Reflexion</a></li>
+  </ul>
+</nav>
+
+<main>
+
+  <!-- ═══════════════════════════════════ HERO ═══ -->
+  <section id="hero">
+    <canvas id="heroCanvas"></canvas>
+    <div class="hero-content">
+      <span class="pill">LF03 IT – Clients in Netzwerke einbinden</span>
+      <h1>Individueller<br><span class="accent">Kompetenzzuwachs</span></h1>
+      <p class="hero-sub">Leistungsnachweis zur persönlichen Kompetenzentwicklung</p>
+      <p class="hero-name">[Name eintragen]</p>
+      <p class="hero-intro">
+        Diese Seite dokumentiert meinen individuellen Lernprozess im Lernfeld 03 IT.
+        Im Verlauf des Lernfelds habe ich zwei Kompetenzen gezielt entwickelt –
+        fachlich im Bereich VLAN-Konfiguration und überfachlich im Bereich Teamarbeit.
+        Die nachfolgenden Abschnitte zeigen, wie ich mich von null Vorerfahrung bis
+        zu meinem heutigen Stand entwickelt habe und woran das erkennbar ist.
+      </p>
+      <a href="#kompetenzen" class="scroll-hint" aria-label="Nach unten scrollen">&#8595;</a>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════ KOMPETENZEN ═══ -->
+  <section id="kompetenzen" class="section">
+    <div class="container">
+      <h2 class="section-title">Gewählte <span class="accent">Kompetenzen</span></h2>
+      <p class="section-sub">Zwei Kompetenzen – eine fachliche und eine überfachliche – bilden den Kern meines Lernprozesses.</p>
+      <div class="comp-grid">
+
+        <div class="comp-card fade-in">
+          <div class="comp-icon">🌐</div>
+          <h3>VLANs – Grundlagen &amp; Konfiguration</h3>
+          <p class="comp-type">Fachliche Kompetenz</p>
+          <p class="comp-desc">
+            Verständnis und praktische Konfiguration von Virtual Local Area Networks,
+            VLAN-Tagging nach IEEE 802.1Q sowie der Unterschied zwischen Tagged,
+            Untagged und Trunk-Ports auf Managed Switches.
+          </p>
+          <div class="comp-levels">
+            <div class="level-row">
+              <span class="level-label">Startniveau</span>
+              <span class="badge badge-none">Einstieg &lt; Basic</span>
+            </div>
+            <div class="level-row">
+              <span class="level-label">Aktueller Stand</span>
+              <span class="badge badge-pro">&#9733; Pro</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="comp-card fade-in">
+          <div class="comp-icon">🤝</div>
+          <h3>Teamarbeit</h3>
+          <p class="comp-type">Überfachliche Kompetenz</p>
+          <p class="comp-desc">
+            Konstruktive Zusammenarbeit im Team, Übernahme von Verantwortung,
+            aktive Koordination von Arbeitsprozessen sowie die Fähigkeit,
+            konstruktives Feedback zu geben und anzunehmen.
+          </p>
+          <div class="comp-levels">
+            <div class="level-row">
+              <span class="level-label">Startniveau</span>
+              <span class="badge badge-none">Einstieg &lt; Basic</span>
+            </div>
+            <div class="level-row">
+              <span class="level-label">Aktueller Stand</span>
+              <span class="badge badge-expert">&#9733; Expert</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════ ENTWICKLUNG ═══ -->
+  <section id="entwicklung" class="section section-alt">
+    <div class="container">
+      <h2 class="section-title">Kompetenz<span class="accent">entwicklung</span></h2>
+      <p class="section-sub">Von null Vorerfahrung bis zum aktuellen Stand – visualisiert in Stufen.</p>
+
+      <!-- VLANs -->
+      <div class="skill-block fade-in">
+        <div class="skill-header">
+          <span class="skill-name">🌐 VLANs – Grundlagen &amp; Konfiguration</span>
+          <span class="badge badge-pro">Aktueller Stand: Pro</span>
+        </div>
+        <div class="steps-row">
+          <div class="step step-done-none"><span class="step-dot"></span><span class="step-label">Start</span></div>
+          <div class="step-line step-line-filled"></div>
+          <div class="step step-done-basic"><span class="step-dot"></span><span class="step-label">Basic</span></div>
+          <div class="step-line step-line-filled"></div>
+          <div class="step step-done-pro step-active"><span class="step-dot"></span><span class="step-label">Pro</span></div>
+          <div class="step-line step-line-empty"></div>
+          <div class="step step-future"><span class="step-dot"></span><span class="step-label">Expert</span></div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-bar" data-target="66"></div>
+        </div>
+        <div class="step-descs">
+          <div class="step-desc"><strong class="clr-basic">Basic:</strong> Ich weiß, was VLANs sind, wozu sie eingesetzt werden und in welchem Bereich VLAN-IDs liegen.</div>
+          <div class="step-desc"><strong class="clr-pro">Pro:</strong> Ich kann VLANs auf Switches konfigurieren und erklären, wie VLAN-Tagging nach IEEE 802.1Q funktioniert (Tagged/Untagged, Trunk-Ports).</div>
+          <div class="step-desc clr-muted"><strong>Expert:</strong> Ich kann ein vollständiges VLAN-Konzept für mehrere Abteilungen planen, konfigurieren, dokumentieren und die Sicherheitsvorteile begründen.</div>
+        </div>
+      </div>
+
+      <!-- Teamarbeit -->
+      <div class="skill-block fade-in">
+        <div class="skill-header">
+          <span class="skill-name">🤝 Teamarbeit</span>
+          <span class="badge badge-expert">Aktueller Stand: Expert</span>
+        </div>
+        <div class="steps-row">
+          <div class="step step-done-none"><span class="step-dot"></span><span class="step-label">Start</span></div>
+          <div class="step-line step-line-filled"></div>
+          <div class="step step-done-basic"><span class="step-dot"></span><span class="step-label">Basic</span></div>
+          <div class="step-line step-line-filled"></div>
+          <div class="step step-done-pro"><span class="step-dot"></span><span class="step-label">Pro</span></div>
+          <div class="step-line step-line-filled"></div>
+          <div class="step step-done-expert step-active"><span class="step-dot"></span><span class="step-label">Expert</span></div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-bar" data-target="100"></div>
+        </div>
+        <div class="step-descs">
+          <div class="step-desc"><strong class="clr-basic">Basic:</strong> Ich kann Aufgaben im Team aufteilen und halte vereinbarte Absprachen zuverlässig ein.</div>
+          <div class="step-desc"><strong class="clr-pro">Pro:</strong> Ich bringe eigene Ideen konstruktiv ein, gehe auf Vorschläge anderer ein und helfe bei Konflikten, eine gemeinsame Lösung zu finden.</div>
+          <div class="step-desc"><strong class="clr-expert">Expert:</strong> Ich übernehme Verantwortung für den Teamerfolg, koordiniere Arbeitsprozesse und gebe konstruktives Feedback, das das Team voranbringt.</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════ TIMELINE ═══ -->
+  <section id="timeline" class="section">
+    <div class="container">
+      <h2 class="section-title">Mein <span class="accent">Lernprozess</span></h2>
+      <p class="section-sub">Die wichtigsten Stationen meiner Entwicklung in beiden Kompetenzbereichen.</p>
+
+      <div class="tl-group">
+        <h3 class="tl-group-title">🌐 VLANs – Grundlagen &amp; Konfiguration</h3>
+        <div class="timeline">
+
+          <div class="tl-item tl-left fade-in">
+            <div class="tl-dot tl-dot-none"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 1 · Einstieg</span>
+              <h4>Kein Vorwissen vorhanden</h4>
+              <p>Zu Beginn des Lernfelds hatte ich noch keine Vorstellung davon, was VLANs sind oder wofür sie im Netzwerk eingesetzt werden. Der Begriff war mir zwar begegnet, das dahinterstehende Konzept war mir jedoch völlig unbekannt.</p>
+            </div>
+          </div>
+
+          <div class="tl-item tl-right fade-in">
+            <div class="tl-dot tl-dot-basic"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 2 · Grundlagen</span>
+              <h4>Grundkonzept und VLAN-ID-Bereiche verstehen</h4>
+              <p>Ich habe verstanden, was VLANs sind: logische Netzwerksegmente innerhalb eines physischen Netzes. Ich kenne die Einsatzbereiche (Segmentierung, Sicherheit, Verwaltung) und weiß, dass VLAN-IDs im Bereich 1–4094 liegen.</p>
+            </div>
+          </div>
+
+          <div class="tl-item tl-left fade-in">
+            <div class="tl-dot tl-dot-basic"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 3 · Erste Konfiguration</span>
+              <h4>VLANs auf dem Managed Switch anlegen</h4>
+              <p>Im Unterricht habe ich erstmals selbst VLANs auf einem Managed Switch angelegt. Ich habe gelernt, wie man Ports einem VLAN zuweist und die Konfiguration über die CLI überprüft. Der Umgang mit Kommandozeile war anfangs ungewohnt, wurde aber schnell vertrauter.</p>
+            </div>
+          </div>
+
+          <div class="tl-item tl-right fade-in">
+            <div class="tl-dot tl-dot-pro"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 4 · Vertiefung</span>
+              <h4>IEEE 802.1Q: Tagged, Untagged, Trunk</h4>
+              <p>Ich habe den Standard IEEE 802.1Q verstanden und kann erklären, wie VLAN-Tagging im Datenstrom funktioniert. Ich weiß, wann Ports als Tagged oder Untagged konfiguriert werden und was Trunk-Ports leisten – und habe das praktisch umgesetzt.</p>
+            </div>
+          </div>
+
+          <div class="tl-item tl-left fade-in">
+            <div class="tl-dot tl-dot-pro"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 5 · Sichere Anwendung</span>
+              <h4>Eigenständige Konfiguration und Erklärung</h4>
+              <p>Ich kann VLANs heute eigenständig konfigurieren und anderen erklären, wie sie funktionieren. Die Konzepte sitzen sicher – ich habe das Pro-Niveau erreicht und erkenne, was für den Schritt zu Expert noch erforderlich wäre.</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="tl-group">
+        <h3 class="tl-group-title">🤝 Teamarbeit</h3>
+        <div class="timeline">
+
+          <div class="tl-item tl-right fade-in">
+            <div class="tl-dot tl-dot-none"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 1 · Einstieg</span>
+              <h4>Zurückhaltend, wenig Teamroutine</h4>
+              <p>Zu Beginn habe ich mich in Gruppenarbeiten eher zurückgehalten. Ich war unsicher, wie ich mich sinnvoll einbringen soll, und hatte wenig Erfahrung mit strukturierten Teamprozessen im schulischen Kontext.</p>
+            </div>
+          </div>
+
+          <div class="tl-item tl-left fade-in">
+            <div class="tl-dot tl-dot-basic"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 2 · Verlässlichkeit</span>
+              <h4>Zugeteilte Aufgaben zuverlässig erledigen</h4>
+              <p>Ich habe gelernt, mir zugewiesene Aufgaben verbindlich zu übernehmen und Absprachen konsequent einzuhalten. Das Team konnte sich darauf verlassen, dass ich meinen Teil rechtzeitig und vollständig beitrage.</p>
+            </div>
+          </div>
+
+          <div class="tl-item tl-right fade-in">
+            <div class="tl-dot tl-dot-basic"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 3 · Kommunikation</span>
+              <h4>Aktiver Austausch im Team</h4>
+              <p>Meine Kommunikation im Team ist deutlich aktiver geworden. Ich frage nach, wenn etwas unklar ist, und bringe mich in Abstimmungen ein, anstatt auf Anweisungen zu warten.</p>
+            </div>
+          </div>
+
+          <div class="tl-item tl-left fade-in">
+            <div class="tl-dot tl-dot-pro"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 4 · Einbringen</span>
+              <h4>Eigene Ideen konstruktiv einbringen</h4>
+              <p>Ich habe gelernt, eigene Ideen so einzubringen, dass sie das Team voranbringen, ohne andere zu übergehen. Ich gehe auf Vorschläge anderer ein und suche gemeinsam nach der besten Lösung.</p>
+            </div>
+          </div>
+
+          <div class="tl-item tl-right fade-in">
+            <div class="tl-dot tl-dot-expert"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 5 · Verantwortung</span>
+              <h4>Koordination und Teamverantwortung</h4>
+              <p>Ich übernehme heute aktiv Verantwortung für den Teamerfolg. Ich koordiniere Absprachen, achte darauf, dass alle Beteiligten informiert sind, und helfe dabei, dass wir als Gruppe zu einem guten Ergebnis kommen.</p>
+            </div>
+          </div>
+
+          <div class="tl-item tl-left fade-in">
+            <div class="tl-dot tl-dot-expert"></div>
+            <div class="tl-card">
+              <span class="tl-phase">Phase 6 · Feedback</span>
+              <h4>Konstruktives Feedback geben und annehmen</h4>
+              <p>Ich kann anderen konstruktives Feedback geben, das auf Verbesserung zielt und nicht verletzend wirkt. Gleichzeitig nehme ich Rückmeldungen zu meiner eigenen Arbeit als Lernchance wahr – das Expert-Niveau habe ich damit erreicht.</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════ NACHWEISE ═══ -->
+  <section id="nachweise" class="section section-alt">
+    <div class="container">
+      <h2 class="section-title">Sichtbare <span class="accent">Nachweise</span></h2>
+      <p class="section-sub">Woran mein Lernfortschritt in der Praxis erkennbar wurde.</p>
+      <div class="nachweis-grid">
+
+        <div class="nachweis-card fade-in">
+          <div class="nachweis-icon">👥</div>
+          <h4>Aktive Mitarbeit in Gruppenarbeiten</h4>
+          <p>Ich habe an allen Gruppenaufgaben aktiv teilgenommen, Absprachen eingehalten und meinen Beitrag zuverlässig geliefert. Im Verlauf des Lernfelds habe ich zunehmend Verantwortung für den Gesamterfolg der Gruppe übernommen.</p>
+        </div>
+
+        <div class="nachweis-card fade-in">
+          <div class="nachweis-icon">📋</div>
+          <h4>Planung und Aufgabenkoordination</h4>
+          <p>Ich habe an der gemeinsamen Aufgabenplanung aktiv mitgewirkt, Zuständigkeiten mitorganisiert und Absprachen aktiv eingefordert. Dabei habe ich gelernt, wie wichtig klare Kommunikation für das Teamergebnis ist.</p>
+        </div>
+
+        <div class="nachweis-card fade-in">
+          <div class="nachweis-icon">🔧</div>
+          <h4>Praktische VLAN-Konfiguration</h4>
+          <p>Im Labor habe ich VLANs eigenständig auf einem Managed Switch konfiguriert: Anlegen von VLANs, Portzuweisung, Überprüfung der Verbindung. Die Konfiguration war funktional und nachvollziehbar dokumentiert.</p>
+        </div>
+
+        <div class="nachweis-card fade-in">
+          <div class="nachweis-icon">📡</div>
+          <h4>Verständnis von IEEE 802.1Q und Trunk-Ports</h4>
+          <p>Ich kann erklären, wie VLAN-Tagging nach IEEE 802.1Q im Datenstrom funktioniert, wann Ports als Tagged oder Untagged konfiguriert werden und was Trunk-Ports leisten – sowohl theoretisch als auch praktisch angewendet.</p>
+        </div>
+
+        <div class="nachweis-card fade-in">
+          <div class="nachweis-icon">📝</div>
+          <h4>Dokumentation von Arbeitsschritten</h4>
+          <p>Ich habe meine Konfigurationsschritte schriftlich dokumentiert, sodass sie für andere nachvollziehbar sind. Die Dokumentation zeigt, dass ich nicht nur konfigurieren, sondern auch strukturiert beschreiben kann.</p>
+        </div>
+
+        <div class="nachweis-card fade-in">
+          <div class="nachweis-icon">🪞</div>
+          <h4>Reflexion des eigenen Lernfortschritts</h4>
+          <p>Ich habe meinen eigenen Lernprozess regelmäßig reflektiert und dabei ehrlich bewertet, wo ich Fortschritte gemacht habe und wo noch Entwicklungspotenzial besteht. Diese Seite ist selbst Teil dieser Reflexionsleistung.</p>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════ NOTE ═══ -->
+  <section id="notenvorschlag" class="section">
+    <div class="container">
+      <h2 class="section-title">Begründeter <span class="accent">Notenvorschlag</span></h2>
+      <p class="section-sub">Eine sachliche Einschätzung meiner Leistung und Entwicklung.</p>
+      <div class="note-box fade-in">
+        <div class="note-display">
+          <span class="note-label">Notenvorschlag</span>
+          <span class="note-value">2</span>
+          <span class="note-sub">gut</span>
+        </div>
+        <div class="note-text">
+          <p>
+            Ich bin in beiden gewählten Kompetenzbereichen ohne jegliche Vorerfahrung gestartet.
+            Weder kannte ich VLANs zu Beginn des Lernfelds, noch hatte ich strukturierte Erfahrung
+            mit Teamprozessen in einem schulischen Kontext. Die Entwicklung, die ich seitdem
+            durchlaufen habe, ist in beiden Bereichen deutlich erkennbar und nachvollziehbar dokumentiert.
+          </p>
+          <p>
+            Im Bereich Teamarbeit habe ich das Expert-Niveau erreicht. Ich kann heute nicht nur
+            Aufgaben zuverlässig übernehmen, sondern aktiv koordinieren, konstruktives Feedback geben
+            und Verantwortung für das Teamergebnis übernehmen. Das ist eine Entwicklung, die ich
+            für besonders bedeutsam halte, weil sie nicht allein durch Wissen entsteht, sondern
+            durch gelebte Zusammenarbeit und Reflexion.
+          </p>
+          <p>
+            Im Bereich VLANs habe ich das Pro-Niveau erreicht. Ich verstehe die technischen
+            Grundlagen, kann eigenständig konfigurieren und die Konzepte anderen erklären.
+            Das Expert-Niveau – also die vollständige Konzeption und Dokumentation komplexer
+            VLAN-Umgebungen für mehrere Abteilungen – wäre ein realistischer nächster Schritt,
+            der noch weiteres Üben erfordert.
+          </p>
+          <p>
+            Auf Basis dieser Entwicklung – von null auf Pro (VLANs) und von null auf Expert
+            (Teamarbeit), mit sichtbaren Nachweisen, praktischer Anwendung und dieser
+            Reflexionsdokumentation – schlage ich die <strong>Note 2</strong> vor.
+            Ich bin überzeugt, dass meine Leistung eine solide, nachvollziehbare Entwicklung
+            belegt, die deutlich über dem Ausgangspunkt liegt und in beiden Bereichen fundiert ist.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════ REFLEXION ═══ -->
+  <section id="reflexion" class="section section-alt">
+    <div class="container">
+      <h2 class="section-title">Persönliche <span class="accent">Reflexion</span></h2>
+      <p class="section-sub">Ein ehrlicher Blick auf meinen Lernweg.</p>
+      <div class="reflexion-card fade-in">
+        <p class="reflexion-intro"><em>Was bleibt, wenn das Lernfeld endet, ist nicht nur Wissen – sondern auch ein anderes Selbstverständnis.</em></p>
+        <div class="reflexion-items">
+          <div class="reflexion-item">
+            <span class="reflexion-icon">💡</span>
+            <div>
+              <h4>Was ich gelernt habe</h4>
+              <p>Ich habe verstanden, wie VLANs Netzwerke strukturieren und sicherer machen – und ich habe gelernt, dass gute Teamarbeit kein Zufall ist, sondern aktive Arbeit erfordert. Beides hat meinen Blick auf IT-Projekte verändert: Technik und Zusammenarbeit gehören zusammen, und ein gutes Ergebnis entsteht selten allein.</p>
+            </div>
+          </div>
+          <div class="reflexion-item">
+            <span class="reflexion-icon">⚡</span>
+            <div>
+              <h4>Was mir am Anfang schwerfiel</h4>
+              <p>Die VLAN-Konfiguration über die CLI war anfangs ungewohnt – ich habe viel Zeit mit Syntaxfehlern verbracht und musste lernen, die Ausgaben des Switches richtig zu lesen. Im Team habe ich anfangs zu selten meine Meinung gesagt, weil ich unsicher war, ob meine Einschätzungen wirklich hilfreich sind.</p>
+            </div>
+          </div>
+          <div class="reflexion-item">
+            <span class="reflexion-icon">🏆</span>
+            <div>
+              <h4>Worauf ich heute stolz bin</h4>
+              <p>Ich bin stolz darauf, dass ich mir beides erarbeitet habe – ohne Vorerfahrung und ohne Abkürzungen. Besonders die Teamarbeit liegt mir am Herzen: Ich habe gemerkt, dass ich anderen wirklich helfen kann, wenn ich mich aktiv einbringe und Verantwortung übernehme.</p>
+            </div>
+          </div>
+          <div class="reflexion-item">
+            <span class="reflexion-icon">🚀</span>
+            <div>
+              <h4>Was ich als Nächstes ausbauen möchte</h4>
+              <p>Bei VLANs möchte ich das Expert-Niveau erreichen: ein vollständiges Netzwerkkonzept für mehrere Abteilungen selbst planen und dokumentieren. Im Bereich Teamarbeit möchte ich lernen, noch gezielter zu moderieren – auch in schwierigen Situationen, wenn Meinungen auseinandergehen.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ═══════════════════════════════════ FOOTER ═══ -->
+<footer>
+  <div class="footer-content">
+    <p class="footer-lf">LF03 IT – Clients in Netzwerke einbinden</p>
+    <p class="footer-type">Leistungsnachweis · Individueller Kompetenzzuwachs</p>
+    <p class="footer-meta">[Name eintragen] &nbsp;·&nbsp; 30.04.2026</p>
+  </div>
+</footer>
+
+<button class="scroll-top" id="scrollTop" aria-label="Nach oben">&#8593;</button>
+
+<script>
+  /* ── Hamburger ── */
+  document.getElementById('hamburger').addEventListener('click', () => {
+    document.getElementById('navLinks').classList.toggle('open');
+  });
+
+  /* ── Navbar active link ── */
+  const sections = document.querySelectorAll('section[id]');
+  const navAs    = document.querySelectorAll('.nav-links a');
+  const navObs   = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        navAs.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id));
+      }
+    });
+  }, { threshold: 0.35 });
+  sections.forEach(s => navObs.observe(s));
+
+  /* ── Fade-in on scroll ── */
+  const fadeObs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('visible'); fadeObs.unobserve(e.target); }
+    });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.fade-in').forEach(el => fadeObs.observe(el));
+
+  /* ── Progress bars ── */
+  const barObs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.style.width = e.target.dataset.target + '%';
+        barObs.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.3 });
+  document.querySelectorAll('.progress-bar').forEach(b => barObs.observe(b));
+
+  /* ── Scroll-to-top ── */
+  const topBtn = document.getElementById('scrollTop');
+  window.addEventListener('scroll', () => topBtn.classList.toggle('visible', window.scrollY > 400));
+  topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+  /* ── Canvas network animation ── */
+  const canvas = document.getElementById('heroCanvas');
+  const ctx    = canvas.getContext('2d');
+  const COUNT  = 45, MAX_DIST = 130;
+  let pts = [];
+
+  function resize() {
+    canvas.width  = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  for (let i = 0; i < COUNT; i++) {
+    pts.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+               vx: (Math.random() - 0.5) * 0.45, vy: (Math.random() - 0.5) * 0.45 });
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    pts.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > canvas.width)  p.vx *= -1;
+      if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56,189,248,0.55)';
+      ctx.fill();
+    });
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        const dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y;
+        const d  = Math.sqrt(dx * dx + dy * dy);
+        if (d < MAX_DIST) {
+          ctx.beginPath();
+          ctx.moveTo(pts[i].x, pts[i].y);
+          ctx.lineTo(pts[j].x, pts[j].y);
+          ctx.strokeStyle = `rgba(56,189,248,${0.22 * (1 - d / MAX_DIST)})`;
+          ctx.lineWidth   = 1;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+</script>
+</body>
+</html>
